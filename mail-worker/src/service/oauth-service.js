@@ -26,6 +26,68 @@ const oauthService = {
 		return { userInfo: { ...oauthRow, userId }, token: jwtToken };
 	},
 
+	async casdoorLogin(c, params) {
+
+		const { code, redirectUri } = params;
+
+		const setting = await settingService.query(c);
+		const endpoint = String(setting.casdoorEndpoint || '').trim().replace(/\/+$/, '');
+		if (!setting.casdoorSwitch || !endpoint || !setting.casdoorClientId || !setting.casdoorClientSecret) {
+			throw new BizError(t('oauthDisabled'));
+		}
+
+		const reqParams = new URLSearchParams()
+		reqParams.append('client_id', setting.casdoorClientId)
+		reqParams.append('client_secret', setting.casdoorClientSecret)
+		reqParams.append('code', code)
+		reqParams.append('redirect_uri', setting.casdoorCallbackUrl || redirectUri)
+		reqParams.append('grant_type', 'authorization_code')
+
+		const tokenRes = await fetch(`${endpoint}/api/login/oauth/access_token`, {
+			method: "POST",
+			headers: { "Content-Type": "application/x-www-form-urlencoded" },
+			body: reqParams.toString()
+		})
+
+		if (!tokenRes.ok) {
+			throw new BizError(tokenRes.statusText)
+		}
+
+		const token = await tokenRes.json()
+		if (!token?.access_token) {
+			throw new BizError(token?.error_description || token?.error || t('authExpired'))
+		}
+
+		const userRes = await fetch(`${endpoint}/api/userinfo`, {
+			headers: {
+				Authorization: 'Bearer ' + token.access_token
+			}
+		});
+
+		if (!userRes.ok) {
+			throw new BizError(userRes.statusText)
+		}
+
+		const raw = await userRes.json();
+		const oauthUserId = String(raw.sub || raw.id || raw.preferred_username || raw.name || '');
+		if (!oauthUserId) {
+			throw new BizError(t('authExpired'))
+		}
+
+		const userInfo = {
+			oauthUserId,
+			username: raw.preferred_username || raw.name || raw.displayName || '',
+			name: raw.name || raw.displayName || raw.preferred_username || '',
+			active: 0,
+			silenced: 0,
+			trustLevel: 0,
+			avatar: raw.picture || raw.avatar || '',
+			platform: 'casdoor'
+		};
+
+		return await this.saveAndLogin(c, userInfo)
+	},
+
 	async linuxDoLogin(c, params) {
 
 		const { code, redirectUri } = params;

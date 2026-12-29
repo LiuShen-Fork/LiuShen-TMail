@@ -93,7 +93,24 @@ const settingService = {
 		setting.loginVerifyCount ??= 1;
 
 		setting.emailPrefixFilter = setting.emailPrefixFilter.split(",").filter(Boolean);
+		setting.reservedPrefixes = String(setting.reservedPrefixes || '')
+			.split(',')
+			.map(item => item.trim().toLowerCase().replace(/^@+/, ''))
+			.filter(Boolean);
 		setting.autoRefresh = Number(setting.autoRefresh) === 1 ? 1 : 2; // 1 关闭，2 开启
+
+		const envCasdoorSwitch = c.env.casdoor_switch;
+		let casdoorEnabled;
+		if (envCasdoorSwitch !== undefined && envCasdoorSwitch !== null && envCasdoorSwitch !== '') {
+			casdoorEnabled = envCasdoorSwitch === true || String(envCasdoorSwitch).toLowerCase() === 'true';
+		} else {
+			casdoorEnabled = Number(setting.casdoorSwitch) === 0;
+		}
+		setting.casdoorEndpoint = c.env.casdoor_endpoint || setting.casdoorEndpoint || '';
+		setting.casdoorClientId = c.env.casdoor_client_id || setting.casdoorClientId || '';
+		setting.casdoorClientSecret = c.env.casdoor_client_secret || setting.casdoorClientSecret || '';
+		setting.casdoorCallbackUrl = c.env.casdoor_callback_url || setting.casdoorCallbackUrl || '';
+		setting.casdoorSwitch = casdoorEnabled;
 
 		c.set?.('setting', setting);
 		return setting;
@@ -139,6 +156,7 @@ const settingService = {
 		settingRow.loginVerifyOpen = loginVerifyOpen
 
 		settingRow.storageType = await r2Service.storageType(c);
+		settingRow.defaultReservedPrefixes = constant.DEFAULT_RESERVED_PREFIXES;
 
 		return settingRow;
 	},
@@ -160,6 +178,31 @@ const settingService = {
 
 		if (Array.isArray(params.aiCodeFilter)) {
 			params.aiCodeFilter = params.aiCodeFilter + '';
+		}
+
+		if (params.reservedPrefixes !== undefined) {
+			const list = Array.isArray(params.reservedPrefixes)
+				? params.reservedPrefixes
+				: String(params.reservedPrefixes || '').split(',');
+			params.reservedPrefixes = Array.from(new Set(
+				list.map(item => String(item || '').trim().toLowerCase().replace(/^@+/, '')).filter(Boolean)
+			)).join(',');
+		}
+
+		if (typeof params.casdoorSwitch === 'boolean') {
+			params.casdoorSwitch = params.casdoorSwitch ? 0 : 1;
+		}
+		if (typeof params.casdoorEndpoint === 'string') {
+			params.casdoorEndpoint = params.casdoorEndpoint.trim().replace(/\/+$/, '');
+		}
+		if (typeof params.casdoorCallbackUrl === 'string') {
+			params.casdoorCallbackUrl = params.casdoorCallbackUrl.trim();
+		}
+		if (typeof params.casdoorClientId === 'string') {
+			params.casdoorClientId = params.casdoorClientId.trim();
+		}
+		if (typeof params.casdoorClientSecret === 'string') {
+			params.casdoorClientSecret = params.casdoorClientSecret.trim();
 		}
 
 		if (params.webhookUrl !== undefined) {
@@ -273,6 +316,11 @@ const settingService = {
 			githubSwitch: settingRow.githubSwitch,
 			googleClientId: settingRow.googleClientId,
 			googleSwitch: settingRow.googleSwitch,
+			casdoorEndpoint: settingRow.casdoorEndpoint,
+			casdoorClientId: settingRow.casdoorClientId,
+			casdoorCallbackUrl: settingRow.casdoorCallbackUrl,
+			casdoorSwitch: settingRow.casdoorSwitch,
+			reservedPrefixes: settingRow.reservedPrefixes,
 			minEmailPrefix: settingRow.minEmailPrefix,
 			projectLink: settingRow.projectLink
 		};

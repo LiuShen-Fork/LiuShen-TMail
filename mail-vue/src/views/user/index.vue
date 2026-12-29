@@ -241,6 +241,7 @@
       <div class="details">
         <div v-if="userDetails.platform || userDetails.username" class="oauth-details">
           <el-avatar :src="userDetails.avatar" :size="30" class="oauth-avatar"/>
+          <span v-if="oauthPlatform(userDetails)" class="oauth-platform-label">{{ oauthPlatform(userDetails).label }}</span>
           <span>{{ $t('username') }}：{{ userDetails.username }}</span>
           <span v-if="userDetails.trustLevel != null">
             {{ $t('trustLevel') }}：<el-tag type="success">{{ userDetails.trustLevel }}</el-tag>
@@ -409,6 +410,7 @@ const roleStore = useRoleStore()
 const userStore = useUserStore()
 const settingStore = useSettingStore()
 const oauthPlatformMap = {
+  casdoor: { key: 'casdoor', label: '清羽通行证', icon: 'mdi:shield-account', iconType: 'iconify' },
   google: { key: 'google', label: 'Google', icon: 'devicon:google', iconType: 'iconify' },
   github: { key: 'github', label: 'GitHub', icon: 'codicon:github-inverted', iconType: 'iconify' },
   linuxdo: { key: 'linuxdo', label: 'LinuxDo', icon: '/image/linuxdo.webp', iconType: 'image' },
@@ -417,8 +419,8 @@ function oauthPlatform(row) {
   if (row?.platform && oauthPlatformMap[row.platform]) {
     return oauthPlatformMap[row.platform]
   }
-  // 旧数据可能只有 username、无 platform
-  if (row?.username) return oauthPlatformMap.linuxdo
+  // 旧数据可能只有 username、无 platform（本分支历史为清羽通行证）
+  if (row?.username) return oauthPlatformMap.casdoor
   return null
 }
 const filteredValue = ['normal', 'del']
@@ -1183,6 +1185,16 @@ function adjustWidth() {
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
+}
+
+.oauth-platform-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--el-color-primary-dark-2);
+  background: var(--el-color-primary-light-9);
+  border: 1px solid var(--el-color-primary-light-7);
+  border-radius: 999px;
+  padding: 1px 8px;
 }
 
 :deep(.oauth-avatar) {

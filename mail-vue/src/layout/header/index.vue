@@ -44,6 +44,9 @@
       @reset="returnToList('all-email')"
     />
     <div class="toolbar">
+      <div class="icon-item theme-toggle" :title="$t(uiStore.dark ? 'lightTheme' : 'darkTheme')" @click="toggleTheme">
+        <Icon :icon="uiStore.dark ? 'mdi:weather-sunny' : 'mdi:weather-night'" width="20" height="20"/>
+      </div>
       <el-dropdown
         ref="userDropdownRef"
         trigger="click"
@@ -115,6 +118,7 @@ import {useSettingStore} from "@/store/setting.js";
 import {hasPerm} from "@/perm/perm.js"
 import {useI18n} from "vue-i18n";
 import {setExtend} from "@/utils/day.js"
+import {setTheme} from "@/utils/theme.js"
 import emailSearch from '@/components/email-search/index.vue'
 import allEmailSearch from '@/components/all-email-search/index.vue'
 import {useEmailStore} from '@/store/email.js'
@@ -262,6 +266,12 @@ function openSend() {
   uiStore.writerRef.open()
 }
 
+function toggleTheme(event) {
+  const nextIsDark = !uiStore.dark
+  setTheme(nextIsDark, event)
+  uiStore.dark = nextIsDark
+}
+
 function changeAside() {
   uiStore.asideShow = !uiStore.asideShow
 }
@@ -330,22 +340,22 @@ onBeforeUnmount(() => {
 <style lang="scss" scoped>
 
 :deep(.el-popper.is-pure) {
-  border-radius: 6px;
+  border-radius: 10px;
 }
 
 .user-details {
-  width: 250px;
+  width: 260px;
   font-size: 14px;
   display: grid;
   grid-template-columns: 1fr;
   justify-items: center;
 
   .user-name {
-    font-weight: bold;
-    margin-top: 10px;
+    font-weight: 600;
+    margin-top: 8px;
     padding-left: 20px;
     padding-right: 20px;
-    width: 250px;
+    width: 260px;
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
@@ -353,7 +363,7 @@ onBeforeUnmount(() => {
   }
 
   .detail-user-type {
-    margin-top: 10px;
+    margin-top: 8px;
   }
 
   .action-info {
@@ -361,6 +371,7 @@ onBeforeUnmount(() => {
     display: grid;
     grid-template-columns: auto auto;
     margin-top: 10px;
+    padding: 0 15px;
 
     > div:first-child {
       display: grid;
@@ -383,41 +394,40 @@ onBeforeUnmount(() => {
   .detail-email {
     padding-left: 20px;
     padding-right: 20px;
-    width: 250px;
+    width: 260px;
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
     text-align: center;
     color: var(--regular-text-color);
     cursor: pointer;
+    font-size: 12.5px;
   }
 
   .logout {
-    margin-top: 20px;
+    margin-top: 16px;
     width: 100%;
-    padding-left: 10px;
-    padding-right: 10px;
-    padding-bottom: 10px;
+    padding: 0 12px 12px;
 
     .el-button {
-      border-radius: 6px;
-      height: 28px;
+      border-radius: 8px;
+      height: 32px;
       width: 100%;
     }
   }
 
   .details-avatar {
-    margin-top: 20px;
-    height: 40px;
-    width: 40px;
-    background: var(--el-bg-color);
-    color: var(--el-text-color-primary);
-    border: 1px solid var(--dark-border);
+    margin-top: 18px;
+    height: 42px;
+    width: 42px;
+    background: var(--el-color-primary-light-9);
+    color: var(--el-color-primary);
     font-size: 18px;
+    font-weight: 600;
     display: flex;
     align-items: center;
     justify-content: center;
-    border-radius: 10px;
+    border-radius: 12px;
   }
 }
 
@@ -524,7 +534,7 @@ onBeforeUnmount(() => {
 
 .breadcrumb-item {
   min-width: 0;
-  font-weight: bold;
+  font-weight: 600;
   font-size: 14px;
   color: var(--el-text-color-primary);
   overflow: hidden;
@@ -536,20 +546,25 @@ onBeforeUnmount(() => {
   display: flex;
   justify-content: end;
   align-items: center;
-  gap: 15px;
+  gap: 10px;
   @media (max-width: 767px) {
-    gap: 10px;
+    gap: 6px;
   }
 
   .icon-item {
     align-self: center;
-    width: 30px;
-    height: 30px;
-    border-radius: 4px;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
     display: flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
+    color: var(--secondary-text-color);
+    transition: background 0.15s ease, color 0.15s ease;
+    &:hover {
+      color: var(--el-color-primary);
+    }
   }
 
   .icon-item:hover {
@@ -563,15 +578,16 @@ onBeforeUnmount(() => {
 
     .avatar-text {
       box-sizing: border-box;
-      background: var(--el-bg-color);
-      color: var(--el-text-color-primary);
+      background: var(--el-color-primary-light-9);
+      color: var(--el-color-primary);
       height: 32px;
       width: 32px;
       display: flex;
       justify-content: center;
       align-items: center;
-      border-radius: 8px;
-      border: 1px solid var(--dark-border);
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 14px;
     }
 
     .setting-icon {

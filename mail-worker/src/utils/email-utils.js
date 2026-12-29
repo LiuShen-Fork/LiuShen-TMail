@@ -21,6 +21,23 @@ const emailUtils = {
 		return localPart + '@' + parts[1];
 	},
 
+	// 返回命中的保留前缀（忽略大小写），未命中返回空字符串。
+	matchReservedPrefix(email, reservedPrefixes) {
+		const name = this.getName(email).trim().toLowerCase();
+		if (!name || !Array.isArray(reservedPrefixes)) return '';
+		for (const raw of reservedPrefixes) {
+			const prefix = String(raw || '').trim().toLowerCase().replace(/^@+/, '');
+			if (!prefix) continue;
+			if (prefix.endsWith('*')) {
+				const head = prefix.slice(0, -1);
+				if (head && name.startsWith(head)) return raw;
+			} else if (name.startsWith(prefix)) {
+				return raw;
+			}
+		}
+		return '';
+	},
+
 	formatText(text) {
 		if (!text) return ''
 		return text

@@ -17,7 +17,7 @@
           :name="groupName"
           :value="option.dark"
           :checked="uiStore.dark === option.dark"
-          @change="changeDark(option.dark)"
+          @change="changeDark(option.dark, $event)"
         >
       </span>
     </label>
@@ -37,16 +37,9 @@ const themeOptions = [
   {label: 'darkTheme', dark: true},
 ]
 
-function changeDark(nextIsDark) {
+function changeDark(nextIsDark, event) {
   if (nextIsDark === uiStore.dark) return
-
-  const root = document.documentElement
-  root.classList.toggle('dark', nextIsDark)
-  const isMobile = !window.matchMedia("(pointer: fine) and (hover: hover)").matches
-  document.getElementById('theme-color-meta')?.setAttribute(
-    'content',
-    nextIsDark ? (isMobile ? '#141414' : '#000000') : (isMobile ? '#191A23' : '#F1F1F1')
-  )
+  setTheme(nextIsDark, event)
   uiStore.dark = nextIsDark
 }
 </script>
@@ -106,7 +99,7 @@ function changeDark(nextIsDark) {
     background: #f0f1f3;
 
     i:first-child {
-      background: #91caff;
+      background: #9ed8b0;
     }
   }
 
@@ -134,7 +127,7 @@ function changeDark(nextIsDark) {
       background: #303236;
 
       i:first-child {
-        background: #409eff;
+        background: #5dba7d;
       }
     }
   }

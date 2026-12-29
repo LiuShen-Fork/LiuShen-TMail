@@ -70,6 +70,12 @@ export const setting = sqliteTable('setting', {
 	webhookUrl: text('webhook_url').default('').notNull(),
 	webhookStatus: integer('webhook_status').default(1).notNull(),
 	webhookRetry: integer('webhook_retry').default(0).notNull(),
-	webhookSecret: text('webhook_secret').default('').notNull()
+	webhookSecret: text('webhook_secret').default('').notNull(),
+	reservedPrefixes: text('reserved_prefixes').default('').notNull(),
+	casdoorEndpoint: text('casdoor_endpoint').default('').notNull(),
+	casdoorClientId: text('casdoor_client_id').default('').notNull(),
+	casdoorClientSecret: text('casdoor_client_secret').default('').notNull(),
+	casdoorCallbackUrl: text('casdoor_callback_url').default('').notNull(),
+	casdoorSwitch: integer('casdoor_switch').default(1).notNull()
 });
 export default setting

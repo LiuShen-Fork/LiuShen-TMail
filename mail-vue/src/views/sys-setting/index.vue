@@ -426,7 +426,7 @@
                   <span>{{ p.label }}</span>
                 </div>
                 <div class="forward">
-                  <span>{{ setting[p.key + 'Switch'] === 0 ? $t('enabled') : $t('disabled') }}</span>
+                  <span>{{ isOauthEnabled(p) ? $t('enabled') : $t('disabled') }}</span>
                   <el-button class="opt-button" size="small" type="primary" @click="openOauthSetting(p)">
                     <Icon icon="fluent:settings-48-regular" width="18" height="18"/>
                   </el-button>
@@ -444,7 +444,7 @@
                   <el-button @click="jump('https://github.com/maillab/cloud-mail/releases')">
                     {{ currentVersion }}
                     <template #icon>
-                      <Icon icon="qlementine-icons:version-control-16" style="font-size: 20px" color="#1890FF"/>
+                      <Icon icon="qlementine-icons:version-control-16" style="font-size: 20px" color="#5dba7d"/>
                     </template>
                   </el-button>
                 </el-badge>
@@ -518,10 +518,15 @@
           <el-button type="primary" :loading="settingLoading" @click="saveTurnstileKey">{{ $t('save') }}</el-button>
         </form>
       </el-dialog>
-      <el-dialog v-model="oauthSettingShow" :title="$t('oauthSetting') + ' - ' + oauthForm.label" width="340"
-                 @closed="oauthForm.clientId = ''; oauthForm.clientSecret = ''; oauthForm.switch = 1">
+      <el-dialog v-model="oauthSettingShow" :title="$t('oauthSetting') + ' - ' + oauthForm.label" width="360"
+                 @closed="oauthForm.clientId = ''; oauthForm.clientSecret = ''; oauthForm.switch = 1; oauthForm.endpoint = ''; oauthForm.callbackUrl = ''">
         <div class="dialog-content">
-          <el-input type="text" :placeholder="$t('clientId')" v-model="oauthForm.clientId"/>
+          <template v-if="oauthForm.key === 'casdoor'">
+            <div class="oauth-hint">{{ $t('casdoorOAuthDesc') }}</div>
+            <el-input type="text" :placeholder="$t('oauthEndpoint')" v-model="oauthForm.endpoint"/>
+            <el-input type="text" style="margin-top: 15px" :placeholder="$t('oauthCallbackUrl')" v-model="oauthForm.callbackUrl"/>
+          </template>
+          <el-input type="text" :style="oauthForm.key === 'casdoor' ? 'margin-top: 15px' : ''" :placeholder="$t('clientId')" v-model="oauthForm.clientId"/>
           <el-input type="text" style="margin-top: 15px" :placeholder="$t('clientSecret')" v-model="oauthForm.clientSecret"/>
         </div>
         <template #footer>
@@ -852,7 +857,7 @@ Authorization: &lt;secret&gt;</pre>
           </div>
         </form>
       </el-dialog>
-      <el-dialog v-model="emailPrefixShow" :title="t('emailPrefix')"  @closed="resetEmailPrefix"  >
+      <el-dialog class="prefix-dialog" v-model="emailPrefixShow" :title="t('emailPrefix')"  @closed="resetEmailPrefix"  >
         <div class="email-prefix">
           <div>{{ t('atLeast') }}</div>
           <el-input-number v-model="minEmailPrefix" :min="1" :max="20" style="width: 150px" @keyup.enter="saveEmailPrefix" >
@@ -864,6 +869,20 @@ Authorization: &lt;secret&gt;</pre>
         <div class="prefix-filter">
           <div style="margin-bottom: 10px;">{{ t('mustNotContain') }}</div>
           <el-input-tag style="margin-bottom: 10px;" v-model="emailPrefixFilter"  />
+        </div>
+        <div class="reserved-block">
+          <div class="reserved-head">
+            <Icon icon="mdi:shield-lock-outline" width="16" height="16" />
+            <span>{{ t('reservedPrefixes') }}</span>
+            <el-tooltip effect="dark" :content="t('reservedPrefixesDesc')">
+              <Icon class="warning" icon="fe:warning" width="16" height="16"/>
+            </el-tooltip>
+          </div>
+          <el-input-tag v-model="reservedPrefixes" :placeholder="t('reservedPrefixesPlaceholder')" @add-tag="reservedPrefixAddTag" />
+          <div class="reserved-actions">
+            <span class="reserved-hint">{{ t('reservedPrefixesTip') }}</span>
+            <el-button link type="primary" @click="restoreReservedPrefixes">{{ t('restoreDefault') }}</el-button>
+          </div>
         </div>
         <el-button type="primary" style="width: 100%;" :loading="settingLoading" @click="saveEmailPrefix">{{ $t('save') }}</el-button>
       </el-dialog>
@@ -984,6 +1003,7 @@ const clearS3Loading = ref(false)
 const loginOpacity = ref(0)
 const minEmailPrefix = ref(0)
 const emailPrefixFilter = ref([])
+const reservedPrefixes = ref([])
 const autoCleanDays = ref(0)
 const autoCleanExclude = ref([])
 const backgroundUrl = ref('')
@@ -1007,14 +1027,16 @@ const turnstileForm = reactive({
 })
 
 const oauthPlatforms = [
+  { key: 'casdoor', label: '清羽通行证', icon: 'mdi:shield-account', iconType: 'iconify' },
   { key: 'google', label: 'Google', icon: 'devicon:google', iconType: 'iconify' },
   { key: 'github', label: 'GitHub', icon: 'codicon:github-inverted', iconType: 'iconify' },
-  { key: 'linuxdo', label: 'LinuxDo', icon: '/image/linuxdo.webp', iconType: 'image' },
 ]
 const oauthSettingShow = ref(false)
 const oauthForm = reactive({
   key: '',
   label: '',
+  endpoint: '',
+  callbackUrl: '',
   clientId: '',
   clientSecret: '',
   switch: 1,
@@ -1439,7 +1461,26 @@ function doOpacityChange() {
 
 function resetEmailPrefix() {
   minEmailPrefix.value = setting.value.minEmailPrefix
-  emailPrefixFilter.value = setting.value.emailPrefixFilter
+  emailPrefixFilter.value = [...(setting.value.emailPrefixFilter || [])]
+  reservedPrefixes.value = [...(setting.value.reservedPrefixes || [])]
+}
+
+function reservedPrefixAddTag(val) {
+  const list = Array.from(new Set(
+      String(val || '').split(/[,，\s]+/)
+          .map(item => item.trim().toLowerCase().replace(/^@+/, ''))
+          .filter(Boolean)
+  ))
+  reservedPrefixes.value.splice(reservedPrefixes.value.length - 1, 1)
+  list.forEach(item => {
+    if (!reservedPrefixes.value.includes(item)) {
+      reservedPrefixes.value.push(item)
+    }
+  })
+}
+
+function restoreReservedPrefixes() {
+  reservedPrefixes.value = [...(setting.value.defaultReservedPrefixes || [])]
 }
 
 function resetBlackList() {
@@ -1456,6 +1497,7 @@ function saveEmailPrefix() {
   const form = {}
   form.minEmailPrefix = minEmailPrefix.value
   form.emailPrefixFilter = emailPrefixFilter.value
+  form.reservedPrefixes = reservedPrefixes.value
   editSetting(form, true)
 }
 
@@ -1558,20 +1600,43 @@ function delBackground() {
   })
 }
 
+function isOauthEnabled(p) {
+  if (p.key === 'casdoor') return !!setting.value.casdoorSwitch
+  return setting.value[p.key + 'Switch'] === 0
+}
+
 function openOauthSetting(p) {
   oauthForm.key = p.key
   oauthForm.label = p.label
-  oauthForm.clientId = setting.value[p.key + 'ClientId'] || ''
-  oauthForm.clientSecret = setting.value[p.key + 'ClientSecret'] || ''
-  oauthForm.switch = setting.value[p.key + 'Switch'] ?? 1
+  oauthForm.endpoint = ''
+  oauthForm.callbackUrl = ''
+  if (p.key === 'casdoor') {
+    oauthForm.endpoint = setting.value.casdoorEndpoint || ''
+    oauthForm.callbackUrl = setting.value.casdoorCallbackUrl || ''
+    oauthForm.clientId = setting.value.casdoorClientId || ''
+    oauthForm.clientSecret = setting.value.casdoorClientSecret || ''
+    oauthForm.switch = setting.value.casdoorSwitch ? 0 : 1
+  } else {
+    oauthForm.clientId = setting.value[p.key + 'ClientId'] || ''
+    oauthForm.clientSecret = setting.value[p.key + 'ClientSecret'] || ''
+    oauthForm.switch = setting.value[p.key + 'Switch'] ?? 1
+  }
   oauthSettingShow.value = true
 }
 
 function saveOauth() {
   const form = {}
-  form[oauthForm.key + 'ClientId'] = oauthForm.clientId
-  form[oauthForm.key + 'ClientSecret'] = oauthForm.clientSecret
-  form[oauthForm.key + 'Switch'] = oauthForm.switch
+  if (oauthForm.key === 'casdoor') {
+    form.casdoorEndpoint = oauthForm.endpoint.trim()
+    form.casdoorCallbackUrl = oauthForm.callbackUrl.trim()
+    form.casdoorClientId = oauthForm.clientId.trim()
+    form.casdoorClientSecret = oauthForm.clientSecret.trim()
+    form.casdoorSwitch = oauthForm.switch === 0
+  } else {
+    form[oauthForm.key + 'ClientId'] = oauthForm.clientId
+    form[oauthForm.key + 'ClientSecret'] = oauthForm.clientSecret
+    form[oauthForm.key + 'Switch'] = oauthForm.switch
+  }
   editSetting(form)
 }
 
@@ -1794,12 +1859,16 @@ function editSetting(settingForm, refreshStatus = true) {
 }
 
 .card-grid {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 20px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(430px, 1fr));
+  align-items: start;
+  width: 100%;
+  max-width: 1500px;
+  margin: 0 auto;
+  padding: 24px;
   gap: 20px;
-  @media (max-width: 1023px) {
+  @media (max-width: 960px) {
+    grid-template-columns: 1fr;
     gap: 15px;
     padding: 15px;
   }
@@ -1808,7 +1877,7 @@ function editSetting(settingForm, refreshStatus = true) {
 .background {
   width: 249px;
   height: 140px;
-  border-radius: 4px;
+  border-radius: 8px;
   border: 1px solid var(--light-border);
   @media (max-width: 500px) {
     width: 160px;
@@ -1828,27 +1897,32 @@ function editSetting(settingForm, refreshStatus = true) {
 
 .settings-card {
   background-color: var(--el-bg-color);
-  border-radius: 6px;
+  border-radius: 14px;
   border: 1px solid var(--el-border-color);
-  transition: all 300ms;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  transition: box-shadow 0.25s ease, transform 0.25s ease;
   overflow: hidden;
-  max-width: 900px;
   width: 100%;
+
+  &:hover {
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.07);
+  }
 }
 
 
 .card-title {
   font-size: 15px;
-  font-weight: bold;
-  padding: 15px 20px 12px;
-  border-bottom: 1px solid var(--el-border-color);
+  font-weight: 600;
+  letter-spacing: 0.2px;
+  padding: 16px 20px 12px;
+  border-bottom: 1px solid var(--light-border-color);
 }
 
 .card-content {
-  padding: 20px;
+  padding: 18px 20px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 .setting-item {
@@ -1893,8 +1967,8 @@ function editSetting(settingForm, refreshStatus = true) {
 }
 
 .cropper {
-  border-radius: 4px;
-  border: 1px solid #D4D7DE;
+  border-radius: 8px;
+  border: 1px solid var(--el-border-color);
   height: 397px;
   width: 705px;
   @media (max-width: 767px) {
@@ -1955,6 +2029,54 @@ function editSetting(settingForm, refreshStatus = true) {
 
 .background-url {
   width: min(calc(100vw - 70px), 500px);
+}
+
+.oauth-hint {
+  font-size: 12px;
+  color: var(--secondary-text-color);
+  line-height: 1.5;
+  margin-bottom: 12px;
+}
+
+.reserved-block {
+  margin: 4px 0 16px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--el-color-primary-light-9);
+  border: 1px solid var(--el-color-primary-light-7);
+}
+
+.reserved-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--el-color-primary-dark-2);
+}
+
+.reserved-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.reserved-hint {
+  font-size: 12px;
+  color: var(--secondary-text-color);
+  line-height: 1.5;
+}
+
+:deep(.prefix-dialog.el-dialog) {
+  width: 440px !important;
+  @media (max-width: 480px) {
+    width: calc(100% - 40px) !important;
+    margin-right: 20px !important;
+    margin-left: 20px !important;
+  }
 }
 
 
@@ -2020,7 +2142,7 @@ function editSetting(settingForm, refreshStatus = true) {
       padding-right: 5px;
       position: relative;
       font-size: 16px;
-      font-weight: bold;;
+      font-weight: 600;
     }
   }
 }

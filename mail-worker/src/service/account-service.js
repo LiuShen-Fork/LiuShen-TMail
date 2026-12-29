@@ -17,7 +17,7 @@ const accountService = {
 
 	async add(c, params, userId) {
 
-		const { addEmailVerify , addEmail, manyEmail, addVerifyCount, minEmailPrefix, emailPrefixFilter } = await settingService.query(c);
+		const { addEmailVerify , addEmail, manyEmail, addVerifyCount, minEmailPrefix, emailPrefixFilter, reservedPrefixes } = await settingService.query(c);
 
 		let { email, token } = params;
 
@@ -50,7 +50,13 @@ const accountService = {
 		let accountRow = await this.selectByEmailIncludeDel(c, email);
 
 		if (accountRow && accountRow.isDel === isDel.DELETE) {
-			throw new BizError(t('isDelAccount'));
+			const userRow = await userService.selectByIdIncludeDel(c, accountRow.userId);
+			if (userRow && userRow.isDel === isDel.DELETE) {
+				await userService.physicsDelete(c, { userIds: String(userRow.userId) });
+				accountRow = null;
+			} else {
+				throw new BizError(t('isDelAccount'));
+			}
 		}
 
 		if (accountRow) {
@@ -69,6 +75,11 @@ const accountService = {
 		const roleRow = await roleService.selectById(c, userRow.type);
 
 		if (userRow.email !== c.env.admin) {
+
+			const reservedPrefix = emailUtils.matchReservedPrefix(email, reservedPrefixes);
+			if (reservedPrefix) {
+				throw new BizError(t('reservedEmailPrefix', { prefix: reservedPrefix }));
+			}
 
 			if (roleRow.accountCount > 0) {
 				const userAccountCount = await accountService.countUserAccount(c, userId)

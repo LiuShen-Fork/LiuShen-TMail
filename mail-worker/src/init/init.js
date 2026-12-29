@@ -1,3 +1,5 @@
+import constant from '../const/constant';
+
 const dbInit = {
 	async init(c) {
 		// 初始配置的 INSERT 需要使用新列名。
@@ -16,6 +18,27 @@ const dbInit = {
 		await this.v3_5DB(c);
 		await this.v3_6DB(c);
 		await this.v3_7DB(c);
+		await this.v3_8DB(c);
+	},
+
+	// 3.8 管理员保留前缀与清羽通行证（Casdoor）OAuth 配置。
+	async v3_8DB(c) {
+		const reserved = constant.DEFAULT_RESERVED_PREFIXES.join(',').replace(/'/g, "''");
+		const columns = [
+			`ALTER TABLE setting ADD COLUMN reserved_prefixes TEXT NOT NULL DEFAULT '${reserved}'`,
+			`ALTER TABLE setting ADD COLUMN casdoor_endpoint TEXT NOT NULL DEFAULT ''`,
+			`ALTER TABLE setting ADD COLUMN casdoor_client_id TEXT NOT NULL DEFAULT ''`,
+			`ALTER TABLE setting ADD COLUMN casdoor_client_secret TEXT NOT NULL DEFAULT ''`,
+			`ALTER TABLE setting ADD COLUMN casdoor_callback_url TEXT NOT NULL DEFAULT ''`,
+			`ALTER TABLE setting ADD COLUMN casdoor_switch INTEGER NOT NULL DEFAULT 1`
+		];
+		for (const sql of columns) {
+			try {
+				await c.env.db.prepare(sql).run();
+			} catch (error) {
+				this.handleMigrationError(error);
+			}
+		}
 	},
 
 	// 3.7 记录邮件移入回收站的时间，并初始化文件夹、回收站清理和文件夹权限。

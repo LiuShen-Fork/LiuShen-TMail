@@ -3,6 +3,23 @@ export function isEmail(email) {
     return reg.test(email);
 }
 
+export function matchReservedPrefix(email, reservedPrefixes) {
+    if (!email || !Array.isArray(reservedPrefixes)) return ''
+    const name = String(email).split('@')[0].trim().toLowerCase()
+    if (!name) return ''
+    for (const raw of reservedPrefixes) {
+        const prefix = String(raw || '').trim().toLowerCase().replace(/^@+/, '')
+        if (!prefix) continue
+        if (prefix.endsWith('*')) {
+            const head = prefix.slice(0, -1)
+            if (head && name.startsWith(head)) return raw
+        } else if (name.startsWith(prefix)) {
+            return raw
+        }
+    }
+    return ''
+}
+
 export function isDomain(str) {
     return /^(?!:\/\/)([a-zA-Z0-9-]+\.)+[a-zA-Z]{2,}$/.test(str);
 }

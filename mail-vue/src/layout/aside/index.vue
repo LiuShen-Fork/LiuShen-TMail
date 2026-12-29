@@ -9,7 +9,7 @@
         <Icon icon="hugeicons:quill-write-01" width="22" height="22" />
         <span>{{ $t('compose') }}</span>
       </button>
-      <el-menu :collapse="false" text-color="#fff" active-text-color="#fff" style="margin-top: 6px">
+      <el-menu :collapse="false" style="margin-top: 6px">
         <el-menu-item @click="router.push({name: 'email'})" index="email"
                       :class="route.meta.name === 'email' ? 'choose-item' : ''">
           <Icon icon="hugeicons:mailbox-01" width="20" height="20" />
@@ -268,32 +268,37 @@ function openCompose() {
 }
 
 .title {
-  margin: 10px 6px;
-  height: 45px;
-  border-radius: 6px;
+  margin: 14px 12px 4px;
+  height: 46px;
+  border-radius: 12px;
   display: flex;
   position: relative;
-  font-size: 18px;
-  font-weight: 600;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
   align-items: center;
   justify-content: flex-start;
-  gap: 10px;
+  gap: 9px;
   color: #ffffff;
-  transition: all 0.3s ease;
-  max-width: 240px;
-  padding: 0 10px;
+  background: var(--aside-title-gradient);
+  box-shadow: 0 4px 12px rgba(93, 186, 125, 0.22);
+  max-width: 236px;
+  padding: 0 12px;
   > div {
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
-    max-width: calc(240px - 20px - 32px - 5px);
+    max-width: calc(236px - 24px - 32px - 9px);
   }
 
   .logo {
-    width: 36px;
-    height: 36px;
+    width: 32px;
+    height: 32px;
     flex-shrink: 0;
     object-fit: contain;
+    background: rgba(255, 255, 255, 0.18);
+    border-radius: 9px;
+    padding: 4px;
   }
 
   .user-right-icon {
@@ -321,18 +326,22 @@ function openCompose() {
   height: 42px;
   margin-right: 12px;
   margin-left: 12px;
-  margin-bottom: 15px;
+  margin-bottom: 12px;
   border: 0;
-  border-radius: 8px;
-  background: #1890ff;
+  border-radius: 10px;
+  background: var(--aside-title-gradient);
   color: #ffffff;
   font-family: inherit;
-  font-size: 15px;
+  font-size: 14.5px;
+  font-weight: 600;
   line-height: 1;
   cursor: pointer;
+  box-shadow: 0 4px 12px rgba(93, 186, 125, 0.22);
+  transition: opacity 0.15s ease, transform 0.15s ease;
 
   &:hover {
-    background: #1064c0;
+    opacity: 0.9;
+    transform: translateY(-1px);
   }
 
   @media (max-width: 767px) {
@@ -341,16 +350,22 @@ function openCompose() {
 }
 
 .manage-title {
-  margin-top: 25px;
-  padding-left: 20px;
-  color: #fff;
+  margin-top: 16px;
+  padding-left: 22px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.6px;
+  color: var(--secondary-text-color);
 }
 
 .el-menu-item {
-  margin: 3px 12px !important;
-  border-radius: 6px;
-  height: 36px;
-  padding: 10px !important;
+  margin: 2px 10px !important;
+  border-radius: 8px;
+  height: 38px;
+  padding: 0 12px !important;
+  color: var(--aside-menu-text) !important;
+  font-size: 13.5px;
+  transition: background 0.15s ease, color 0.15s ease;
 }
 
 #folder-menu .el-menu-item {
@@ -368,7 +383,7 @@ function openCompose() {
 
 .more-toggle,
 .folder-heading > .folder-action {
-  --menu-label-color: #a7a4b5;
+  --menu-label-color: var(--secondary-text-color);
 }
 
 .more-toggle {
@@ -426,17 +441,19 @@ function openCompose() {
 .folder-action {
   display: grid;
   place-items: center;
-  color: #fff;
+  color: var(--secondary-text-color);
   background: transparent;
   border: 0;
-  border-radius: 5px;
+  border-radius: 6px;
   width: 28px;
   height: 28px;
   padding: 0;
   cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
 
   &:hover, &[aria-expanded="true"] {
-    background: rgba(255, 255, 255, 0.14);
+    background: var(--base-fill);
+    color: var(--el-color-primary);
   }
 }
 
@@ -459,14 +476,17 @@ function openCompose() {
 }
 
 .choose-item {
-  font-weight: 400;
+  font-weight: 600;
+  color: var(--aside-menu-active-text) !important;
   background: var(--aside-menu-active-background) !important;
-  backdrop-filter: blur(4px);
 }
 
 @media (hover: hover) {
   .el-menu-item:hover {
-    background: rgba(255, 255, 255, 0.08) !important;
+    background: var(--base-fill) !important;
+  }
+  .choose-item:hover {
+    background: var(--aside-menu-active-background) !important;
   }
 
   .more-toggle:hover,
@@ -474,7 +494,7 @@ function openCompose() {
   .folder-heading:hover .more-toggle,
   .folder-heading:hover .menu-name,
   .folder-heading:hover > .folder-action {
-    color: var(--el-menu-text-color);
+    color: var(--el-color-primary);
   }
 }
 
@@ -488,7 +508,7 @@ function openCompose() {
 }
 
 :deep(.el-menu-item) {
-  background: var(--aside-backgound);
+  background: transparent;
 }
 
 :deep(.el-menu) {
@@ -502,7 +522,7 @@ function openCompose() {
 
 :deep(.el-divider__text) {
   background: var(--aside-backgound);
-  color: #FFFFFF;
+  color: var(--secondary-text-color);
 }
 
 .scroll {

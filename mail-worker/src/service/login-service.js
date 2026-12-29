@@ -46,7 +46,7 @@ const loginService = {
 
 		const { email, password, token, code } = params;
 
-		let { regKey, register, registerVerify, regVerifyCount, minEmailPrefix, emailPrefixFilter } = await settingService.query(c)
+		let { regKey, register, registerVerify, regVerifyCount, minEmailPrefix, emailPrefixFilter, reservedPrefixes } = await settingService.query(c)
 
 		if (oauthRow) {
 			registerVerify = settingConst.registerVerify.CLOSE;
@@ -67,6 +67,11 @@ const loginService = {
 
 		if (emailPrefixFilter.some(content => emailUtils.getName(email).includes(content)))  {
 			throw new BizError(t('banEmailPrefix'));
+		}
+
+		const reservedPrefix = emailUtils.matchReservedPrefix(email, reservedPrefixes);
+		if (reservedPrefix && email.toLowerCase() !== String(c.env.admin || '').toLowerCase()) {
+			throw new BizError(t('reservedEmailPrefix', { prefix: reservedPrefix }));
 		}
 
 		if (emailUtils.getName(email).length > 64) {
@@ -100,10 +105,16 @@ const loginService = {
 			regKeyId = result?.regKeyId
 		}
 
-		const accountRow = await accountService.selectByEmailIncludeDel(c, email);
+		let accountRow = await accountService.selectByEmailIncludeDel(c, email);
 
 		if (accountRow && accountRow.isDel === isDel.DELETE) {
-			throw new BizError(t('isDelUser'));
+			const userRow = await userService.selectByIdIncludeDel(c, accountRow.userId);
+			if (userRow && userRow.isDel === isDel.DELETE) {
+				await userService.physicsDelete(c, { userIds: String(userRow.userId) });
+				accountRow = null;
+			} else {
+				throw new BizError(t('isDelUser'));
+			}
 		}
 
 		if (accountRow) {

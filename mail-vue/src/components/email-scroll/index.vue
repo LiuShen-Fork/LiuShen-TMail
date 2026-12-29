@@ -1165,14 +1165,13 @@ function renderHighlight(value, field) {
   cursor: pointer;
   align-items: center;
   position: relative;
-  transition: background 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
+  transition: background 0.18s ease-in-out, box-shadow 0.18s ease-in-out;
   height: 48px;
   @media (max-width: 1366px) {
     height: 83px;
   }
 
   @media (pointer: coarse) {
-    /* 触屏 */
     user-select: none;
   }
   &.all-email {
@@ -1199,7 +1198,7 @@ function renderHighlight(value, field) {
       overflow: hidden;
       white-space: nowrap;
       text-overflow: ellipsis;
-      transition: all 300ms;
+      transition: all 250ms;
       line-height: 12px;
       max-width: 300px;
       min-width: 0;
@@ -1468,8 +1467,8 @@ function renderHighlight(value, field) {
   display: grid;
   grid-template-columns: auto 1fr auto;
   align-items: center;
-  gap: 15px;
-  padding: 3px 15px;
+  gap: 14px;
+  padding: 4px 16px;
   box-shadow: var(--header-actions-border);
 
   .restore-button {
@@ -1483,10 +1482,10 @@ function renderHighlight(value, field) {
     flex-wrap: wrap;
     align-items: center;
     position: relative;
-    column-gap: 22px;
+    column-gap: 16px;
     row-gap: 8px;
     padding-left: 2px;
-    color: var(--el-text-color-primary);;
+    color: var(--el-text-color-primary);
   }
 
   .header-right {
@@ -1494,7 +1493,7 @@ function renderHighlight(value, field) {
     grid-template-columns: auto auto;
     align-items: start;
     height: 100%;
-    color: var(--el-text-color-primary);;
+    color: var(--el-text-color-primary);
 
     .trash-cleanup-hint {
       margin-top: 6px;
@@ -1517,12 +1516,21 @@ function renderHighlight(value, field) {
     .email-count {
       white-space: nowrap;
       margin-top: 6px;
+      font-size: 13px;
+      color: var(--secondary-text-color);
     }
   }
 
   .icon {
     font-size: 18px;
     cursor: pointer;
+    border-radius: 6px;
+    padding: 3px;
+    transition: background 0.18s, color 0.18s;
+    &:hover {
+      background: var(--el-color-primary-light-9);
+      color: var(--el-color-primary);
+    }
   }
 
   .reload {
@@ -1531,7 +1539,7 @@ function renderHighlight(value, field) {
 
   .more-icon {
     margin-top: 8px;
-    margin-left: 15px;
+    margin-left: 14px;
   }
 }
 
@@ -1542,6 +1550,13 @@ function renderHighlight(value, field) {
 .right-dropdown-item {
   display: flex;
   gap: 10px;
+  align-items: center;
+}
+
+:deep(.el-dropdown-menu__item) {
+  border-radius: 6px;
+  margin: 0 4px;
+  transition: background 0.15s;
 }
 
 .move-submenu,

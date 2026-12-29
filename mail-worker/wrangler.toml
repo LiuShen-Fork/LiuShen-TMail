@@ -54,6 +54,11 @@ new_sqlite_classes = ["MailHub"]
 #admin = ""					# Admin email, e.g. admin@example.com
 #password = ""				# Admin password; used on init if the admin user does not exist
 #jwt_secret = ""			# JWT secret; any random string
+#casdoor_endpoint = ""			# Casdoor endpoint, e.g. https://casdoor.example.com
+#casdoor_client_id = ""
+#casdoor_client_secret = ""
+#casdoor_callback_url = ""		# OAuth callback, e.g. https://mail.example.com/login
+#casdoor_switch = "true"
 
 [build]
 command = "pnpm --prefix ../mail-vue install && pnpm --prefix ../mail-vue run build"

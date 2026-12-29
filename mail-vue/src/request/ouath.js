@@ -1,5 +1,9 @@
 import http from '@/axios/index.js';
 
+export function oauthCasdoorLogin(code, redirectUri) {
+    return http.post('/oauth/casdoor/login', {code, redirectUri})
+}
+
 export function oauthLinuxDoLogin(code, redirectUri) {
     return http.post('/oauth/linuxDo/login',{code, redirectUri})
 }
