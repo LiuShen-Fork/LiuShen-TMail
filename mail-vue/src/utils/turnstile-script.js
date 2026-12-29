@@ -1,6 +1,19 @@
 const SCRIPT_URL = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
 
 let reloadPromise = null
+let loadPromise = null
+
+/**
+ * 按需加载 Turnstile 脚本：已加载则直接返回，否则加载一次。
+ */
+export function loadTurnstileScript() {
+  if (window.turnstile?.render) return Promise.resolve(window.turnstile)
+  if (loadPromise) return loadPromise
+  loadPromise = reloadTurnstileScript().finally(() => {
+    loadPromise = null
+  })
+  return loadPromise
+}
 
 export function reloadTurnstileScript() {
   if (reloadPromise) return reloadPromise

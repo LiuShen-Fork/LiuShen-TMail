@@ -240,7 +240,8 @@ import {cvtR2Url} from "@/utils/convert.js";
 import {initUser} from '@/init/init.js'
 import {useI18n} from "vue-i18n";
 import {oauthBindUser, oauthCasdoorLogin, oauthGithubLogin, oauthGoogleLogin} from "@/request/ouath.js";
-import {reloadTurnstileScript} from "@/utils/turnstile-script.js";
+import {loadTurnstileScript, reloadTurnstileScript} from "@/utils/turnstile-script.js";
+import {loadCapWidget, mountCapWidget, resetCapWidget} from "@/utils/cap-verify.js";
 import loading from "@/components/loading/index.vue";
 
 const {t} = useI18n();
@@ -288,14 +289,64 @@ suffix.value = domainList[0] || ''
 const verifyShow = ref(false)
 let verifyToken = ''
 let turnstileId = null
+let capWidget = null
 const botJsError = ref(false)
 let turnstileLoading = false
 const loginTurnstileContainer = ref(null)
 const turnstileContainer = computed(() => loginTurnstileContainer.value)
 const turnstileContainerKey = ref(0)
+const isCapProvider = computed(() => Number(settingStore.settings.botProvider) === 1)
+
+function capOptions(container) {
+  return {
+    endpoint: settingStore.settings.capEndpoint,
+    theme: uiStore.dark ? 'dark' : 'light',
+    onSolve: (token) => {
+      if (turnstileContainer.value !== container) return
+      verifyToken = token
+      botJsError.value = false
+    },
+    onError: () => {
+      if (turnstileContainer.value === container) verifyToken = ''
+    },
+    onReset: () => {
+      if (turnstileContainer.value === container) verifyToken = ''
+    }
+  }
+}
+
+function destroyCapWidget() {
+  if (capWidget) {
+    try {
+      capWidget.remove()
+    } catch (error) {
+      console.warn('Cap widget remove failed', error)
+    }
+  }
+  capWidget = null
+}
+
+async function renderCapWidget(container, forceReload = false) {
+  if (!container) throw new Error('Cap container is missing')
+  const api = await loadCapWidget({
+    widgetUrl: settingStore.settings.capWidgetUrl,
+    wasmUrl: settingStore.settings.capWasmUrl,
+    hashwxUrl: settingStore.settings.capHashwxUrl,
+    force: forceReload
+  })
+  if (turnstileContainer.value !== container) return
+  destroyCapWidget()
+  capWidget = mountCapWidget(container, capOptions(container))
+  if (!capWidget) throw new Error('Cap widget is unavailable')
+  return api
+}
 
 function clearTurnstile() {
-  if (turnstileId !== null) window.turnstile?.remove(turnstileId)
+  if (isCapProvider.value) {
+    destroyCapWidget()
+  } else if (turnstileId !== null) {
+    window.turnstile?.remove(turnstileId)
+  }
   turnstileId = null
   verifyShow.value = false
   botJsError.value = false
@@ -336,24 +387,40 @@ async function showTurnstile() {
   let container = turnstileContainer.value
   try {
     if (!container) return
-    if (turnstileId !== null) {
-      window.turnstile.reset(turnstileId)
+    if (isCapProvider.value) {
+      if (capWidget && container.contains(capWidget)) {
+        verifyToken = ''
+        resetCapWidget(capWidget)
+      } else {
+        await renderCapWidget(container)
+      }
     } else {
-      renderTurnstile(window.turnstile, container)
+      const api = await loadTurnstileScript()
+      if (turnstileContainer.value !== container) return
+      if (turnstileId !== null) {
+        api.reset(turnstileId)
+      } else {
+        renderTurnstile(api, container)
+      }
     }
   } catch (error) {
     if (turnstileContainer.value !== container) return
     turnstileId = null
+    capWidget = null
     turnstileContainerKey.value++
     await nextTick()
     container = turnstileContainer.value
     try {
       if (!container) return
-      const api = await reloadTurnstileScript()
-      if (turnstileContainer.value === container) renderTurnstile(api, container)
-    } catch (error) {
+      if (isCapProvider.value) {
+        await renderCapWidget(container, true)
+      } else {
+        const api = await reloadTurnstileScript()
+        if (turnstileContainer.value === container) renderTurnstile(api, container)
+      }
+    } catch (err) {
       if (turnstileContainer.value === container) botJsError.value = true
-      console.warn('Turnstile recovery failed', error)
+      console.warn('Captcha recovery failed', err)
     }
   } finally {
     turnstileLoading = false

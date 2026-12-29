@@ -139,19 +139,23 @@ import {
 import {sleep} from "@/utils/time-utils.js"
 import {isEmail} from "@/utils/verify-utils.js";
 import {useSettingStore} from "@/store/setting.js";
+import {useUiStore} from "@/store/ui.js";
 import {useAccountStore} from "@/store/account.js";
 import {useEmailStore} from "@/store/email.js";
 import {useUserStore} from "@/store/user.js";
 import {hasPerm} from "@/perm/perm.js"
 import {useI18n} from "vue-i18n";
 import {AccountAllReceiveEnum} from "@/enums/account-enum.js";
-import {reloadTurnstileScript} from "@/utils/turnstile-script.js";
+import {loadTurnstileScript, reloadTurnstileScript} from "@/utils/turnstile-script.js";
+import {loadCapWidget, mountCapWidget, resetCapWidget} from "@/utils/cap-verify.js";
 
 const {t} = useI18n();
 const userStore = useUserStore();
 const accountStore = useAccountStore();
 const settingStore = useSettingStore();
+const uiStore = useUiStore();
 const emailStore = useEmailStore();
+const isCapProvider = computed(() => Number(settingStore.settings.botProvider) === 1)
 const showAdd = ref(false)
 const addLoading = ref(false);
 const domainList = computed(() => settingStore.domainList)
@@ -167,6 +171,7 @@ const addRef = ref({})
 const scrollbarRef = ref({})
 let account = null
 let turnstileId = null
+let capWidget = null
 const botJsError = ref(false)
 let verifyToken = ''
 let verifyErrorCount = 0
@@ -200,27 +205,75 @@ const openSelect = () => {
   mySelect.value.toggleMenu()
 }
 
+function capOptions(container) {
+  return {
+    endpoint: settingStore.settings.capEndpoint,
+    theme: uiStore.dark ? 'dark' : 'light',
+    onSolve: (token) => {
+      if (turnstileContainer.value === container) verifyToken = token
+    },
+    onError: () => {
+      if (turnstileContainer.value === container) verifyToken = ''
+    },
+    onReset: () => {
+      if (turnstileContainer.value === container) verifyToken = ''
+    }
+  }
+}
+
+function destroyCapWidget() {
+  if (capWidget) {
+    try {
+      capWidget.remove()
+    } catch (error) {
+      console.warn('Cap widget remove failed', error)
+    }
+  }
+  capWidget = null
+}
+
+async function renderCapWidget(container, forceReload = false) {
+  if (!container) throw new Error('Cap container is missing')
+  await loadCapWidget({
+    widgetUrl: settingStore.settings.capWidgetUrl,
+    wasmUrl: settingStore.settings.capWasmUrl,
+    hashwxUrl: settingStore.settings.capHashwxUrl,
+    force: forceReload
+  })
+  if (turnstileContainer.value !== container) return
+  destroyCapWidget()
+  capWidget = mountCapWidget(container, capOptions(container))
+  if (!capWidget) throw new Error('Cap widget is unavailable')
+}
+
 async function recoverTurnstile() {
   if (turnstileRecoveryAttempted) return
   turnstileRecoveryAttempted = true
   botJsError.value = false
   verifyToken = ''
   turnstileId = null
+  capWidget = null
   turnstileContainerKey.value++
   try {
-    const api = await reloadTurnstileScript()
     await nextTick()
     if (!showAdd.value || !turnstileContainer.value) return
+    if (isCapProvider.value) {
+      await renderCapWidget(turnstileContainer.value, true)
+      return
+    }
+    const api = isCapProvider.value ? null : await reloadTurnstileScript()
+    if (!api) return
     turnstileId = api.render(turnstileContainer.value)
   } catch (error) {
     botJsError.value = true
-    console.warn('Turnstile recovery failed', error)
+    console.warn('Captcha recovery failed', error)
   } finally {
     turnstileRecoveryAttempted = false
   }
 }
 
 window.onTurnstileError = (e) => {
+  if (isCapProvider.value) return
   if (verifyErrorCount >= 4) {
     return
   }
@@ -228,11 +281,7 @@ window.onTurnstileError = (e) => {
   console.warn('人机验加载失败', e)
   setTimeout(() => {
     nextTick(() => {
-      if (!turnstileId) {
-        turnstileId = window.turnstile.render('.add-email-turnstile')
-      } else {
-        window.turnstile.reset(turnstileId);
-      }
+      renderTurnstileWidget().catch(() => {})
     })
   }, 1500)
 };
@@ -240,6 +289,25 @@ window.onTurnstileError = (e) => {
 window.onTurnstileSuccess = (token) => {
   verifyToken = token;
 };
+
+async function renderTurnstileWidget() {
+  const container = turnstileContainer.value
+  if (!container) return
+  const api = await loadTurnstileScript()
+  if (turnstileContainer.value !== container) return
+  if (turnstileId) {
+    api.reset(turnstileId)
+  } else {
+    turnstileId = api.render(container)
+  }
+}
+
+function renderBotVerify(container = turnstileContainer.value, forceReload = false) {
+  if (isCapProvider.value) {
+    return renderCapWidget(container, forceReload)
+  }
+  return renderTurnstileWidget()
+}
 
 function getSkeletonRows() {
   if (accounts.length > 20) return skeletonRows = 20
@@ -469,30 +537,36 @@ function submit() {
 
   if (!verifyToken && (settingStore.settings.addEmailVerify === 0 || (settingStore.settings.addEmailVerify === 2 && settingStore.settings.addVerifyOpen))) {
     if (turnstileRecoveryAttempted) return
+    if (verifyShow.value && botJsError.value) {
+      recoverTurnstile()
+      return
+    }
     if (!verifyShow.value) {
       verifyShow.value = true
       nextTick(() => {
-        if (!turnstileId) {
-          try {
-            turnstileId = window.turnstile.render('.add-email-turnstile')
-          } catch (e) {
-            botJsError.value = true
-            console.log('人机验证js加载失败')
-            recoverTurnstile()
-          }
-        } else {
-          window.turnstile.reset('.add-email-turnstile')
-        }
+        renderBotVerify().catch(() => {
+          botJsError.value = true
+          console.log('人机验证js加载失败')
+          recoverTurnstile()
+        })
       })
-    } else if (botJsError.value) {
-      recoverTurnstile()
-    } else {
-      ElMessage({
-        message: t('botVerifyMsg'),
-        type: "error",
-        plain: true
-      })
+      return
     }
+    const widgetReady = isCapProvider.value ? !!(capWidget && capWidget.isConnected) : !!turnstileId
+    if (!widgetReady) {
+      nextTick(() => {
+        renderBotVerify().catch(() => {
+          botJsError.value = true
+          recoverTurnstile()
+        })
+      })
+      return
+    }
+    ElMessage({
+      message: t('botVerifyMsg'),
+      type: "error",
+      plain: true
+    })
     return;
   }
 
@@ -502,6 +576,7 @@ function submit() {
     addForm.email = ''
     accounts.push(account)
     verifyToken = ''
+    if (isCapProvider.value) resetCapWidget(capWidget)
     settingStore.settings.addVerifyOpen = account.addVerifyOpen
     ElMessage({
       message: t('addSuccessMsg'),
@@ -514,14 +589,13 @@ function submit() {
   }).catch(res => {
     if (res.code === 400) {
       verifyToken = ''
-      if (turnstileId) {
-        window.turnstile.reset(turnstileId)
-      } else {
-        nextTick(() => {
-          turnstileId = window.turnstile.render('.add-email-turnstile')
-        })
-      }
       verifyShow.value = true
+      nextTick(() => {
+        renderBotVerify().catch(() => {
+          botJsError.value = true
+          recoverTurnstile()
+        })
+      })
     }
     addLoading.value = false
   })

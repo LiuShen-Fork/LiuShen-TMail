@@ -76,6 +76,12 @@ export const setting = sqliteTable('setting', {
 	casdoorClientId: text('casdoor_client_id').default('').notNull(),
 	casdoorClientSecret: text('casdoor_client_secret').default('').notNull(),
 	casdoorCallbackUrl: text('casdoor_callback_url').default('').notNull(),
-	casdoorSwitch: integer('casdoor_switch').default(1).notNull()
+	casdoorSwitch: integer('casdoor_switch').default(1).notNull(),
+	botProvider: integer('bot_provider').default(0).notNull(),
+	capEndpoint: text('cap_endpoint').default('').notNull(),
+	capSecret: text('cap_secret').default('').notNull(),
+	capWidgetUrl: text('cap_widget_url').default('').notNull(),
+	capWasmUrl: text('cap_wasm_url').default('').notNull(),
+	capHashwxUrl: text('cap_hashwx_url').default('').notNull()
 });
 export default setting

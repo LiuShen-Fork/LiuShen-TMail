@@ -289,10 +289,24 @@
             </div>
           </div>
 
-          <!-- Turnstile Verification Card -->
+          <!-- 人机验证卡片（Turnstile / Cap） -->
           <div class="settings-card">
             <div class="card-title">{{ $t('turnstileSetting') }}</div>
             <div class="card-content">
+              <div class="setting-item">
+                <div><span>{{ $t('botProvider') }}</span></div>
+                <div>
+                  <el-select
+                      :model-value="Number(setting.botProvider) === 1 ? 1 : 0"
+                      @change="changeField('botProvider', $event)"
+                      :style="`width: ${ locale === 'en' ? 120 : 96 }px;`"
+                      class="bot-verify-select"
+                  >
+                    <el-option :value="0" label="Turnstile"/>
+                    <el-option :value="1" label="Cap"/>
+                  </el-select>
+                </div>
+              </div>
               <div class="setting-item">
                 <div><span>{{ $t('signUpVerification') }}</span></div>
                 <div>
@@ -350,24 +364,73 @@
                   </el-select>
                 </div>
               </div>
-              <div class="setting-item">
-                <div><span>Site key</span></div>
-                <div class="bot-verify">
-                  <span>{{ maskSiteKey(setting.siteKey) }}</span>
-                  <el-button class="opt-button" size="small" type="primary" @click="turnstileShow = true">
-                    <Icon icon="lsicon:edit-outline" width="16" height="16"/>
-                  </el-button>
+              <template v-if="Number(setting.botProvider) !== 1">
+                <div class="setting-item">
+                  <div><span>Site key</span></div>
+                  <div class="bot-verify">
+                    <span>{{ maskSiteKey(setting.siteKey) }}</span>
+                    <el-button class="opt-button" size="small" type="primary" @click="turnstileShow = true">
+                      <Icon icon="lsicon:edit-outline" width="16" height="16"/>
+                    </el-button>
+                  </div>
                 </div>
-              </div>
-              <div class="setting-item">
-                <div><span>Secret key</span></div>
-                <div class="bot-verify">
-                  <span> {{ setting.secretKey }} </span>
-                  <el-button class="opt-button" size="small" type="primary" @click="turnstileShow = true">
-                    <Icon icon="lsicon:edit-outline" width="16" height="16"/>
-                  </el-button>
+                <div class="setting-item">
+                  <div><span>Secret key</span></div>
+                  <div class="bot-verify">
+                    <span> {{ setting.secretKey }} </span>
+                    <el-button class="opt-button" size="small" type="primary" @click="turnstileShow = true">
+                      <Icon icon="lsicon:edit-outline" width="16" height="16"/>
+                    </el-button>
+                  </div>
                 </div>
-              </div>
+              </template>
+              <template v-else>
+                <div class="setting-item">
+                  <div><span>{{ $t('capEndpoint') }}</span></div>
+                  <div class="bot-verify">
+                    <span :title="setting.capEndpoint || ''">{{ setting.capEndpoint || '-' }}</span>
+                    <el-button class="opt-button" size="small" type="primary" @click="openCapSetting">
+                      <Icon icon="lsicon:edit-outline" width="16" height="16"/>
+                    </el-button>
+                  </div>
+                </div>
+                <div class="setting-item">
+                  <div><span>{{ $t('capSecret') }}</span></div>
+                  <div class="bot-verify">
+                    <span :title="setting.capSecret || ''">{{ setting.capSecret || '-' }}</span>
+                    <el-button class="opt-button" size="small" type="primary" @click="openCapSetting">
+                      <Icon icon="lsicon:edit-outline" width="16" height="16"/>
+                    </el-button>
+                  </div>
+                </div>
+                <div class="setting-item">
+                  <div><span>{{ $t('capWidgetUrl') }}</span></div>
+                  <div class="bot-verify">
+                    <span :title="setting.capWidgetUrl || DEFAULT_CAP_WIDGET_URL">{{ setting.capWidgetUrl || $t('capDefaultJsd') }}</span>
+                    <el-button class="opt-button" size="small" type="primary" @click="openCapSetting">
+                      <Icon icon="lsicon:edit-outline" width="16" height="16"/>
+                    </el-button>
+                  </div>
+                </div>
+                <div class="setting-item">
+                  <div><span>{{ $t('capWasmUrl') }}</span></div>
+                  <div class="bot-verify">
+                    <span :title="setting.capWasmUrl || DEFAULT_CAP_WASM_URL">{{ setting.capWasmUrl || $t('capDefaultJsd') }}</span>
+                    <el-button class="opt-button" size="small" type="primary" @click="openCapSetting">
+                      <Icon icon="lsicon:edit-outline" width="16" height="16"/>
+                    </el-button>
+                  </div>
+                </div>
+                <div class="setting-item">
+                  <div><span>{{ $t('capHashwxUrl') }} <span class="cap-optional">{{ $t('optional') }}</span></span></div>
+                  <div class="bot-verify">
+                    <span :title="setting.capHashwxUrl || DEFAULT_CAP_HASHWX_URL">{{ setting.capHashwxUrl || $t('capDefaultJsd') }}</span>
+                    <el-button class="opt-button" size="small" type="primary" @click="openCapSetting">
+                      <Icon icon="lsicon:edit-outline" width="16" height="16"/>
+                    </el-button>
+                  </div>
+                </div>
+              </template>
             </div>
           </div>
 
@@ -516,6 +579,38 @@
           <el-input type="text" placeholder="Site key" v-model="turnstileForm.siteKey" @keyup.enter="saveTurnstileKey"/>
           <el-input type="text" style="margin-top: 15px" placeholder="Secret key" v-model="turnstileForm.secretKey" @keyup.enter="saveTurnstileKey"/>
           <el-button type="primary" :loading="settingLoading" @click="saveTurnstileKey">{{ $t('save') }}</el-button>
+        </form>
+      </el-dialog>
+      <el-dialog v-model="capShow" :title="$t('capSetting')" width="460"
+                 @closed="resetCapForm">
+        <form class="cap-form" @submit.prevent>
+          <div class="oauth-hint cap-hint">{{ $t('capSettingDesc') }}</div>
+          <div class="cap-field">
+            <label>{{ $t('capEndpoint') }}</label>
+            <el-input type="text" v-model="capForm.endpoint" placeholder="https://cap.example.com/<site-key>/" @keyup.enter="saveCapSetting"/>
+            <span class="cap-field-tip">{{ $t('capEndpointDesc') }}</span>
+          </div>
+          <div class="cap-field">
+            <label>{{ $t('capSecret') }}</label>
+            <el-input type="password" show-password v-model="capForm.secret" :placeholder="capSecretPlaceholder" @keyup.enter="saveCapSetting"/>
+          </div>
+          <div class="cap-field">
+            <label>{{ $t('capWidgetUrl') }}</label>
+            <el-input type="text" v-model="capForm.widgetUrl" :placeholder="DEFAULT_CAP_WIDGET_URL" @keyup.enter="saveCapSetting"/>
+          </div>
+          <div class="cap-field">
+            <label>{{ $t('capWasmUrl') }}</label>
+            <el-input type="text" v-model="capForm.wasmUrl" :placeholder="DEFAULT_CAP_WASM_URL" @keyup.enter="saveCapSetting"/>
+          </div>
+          <div class="cap-field">
+            <label>{{ $t('capHashwxUrl') }} <span class="cap-optional">{{ $t('optional') }}</span></label>
+            <el-input type="text" v-model="capForm.hashwxUrl" :placeholder="DEFAULT_CAP_HASHWX_URL" @keyup.enter="saveCapSetting"/>
+          </div>
+          <div class="cap-hint">{{ $t('capResourceDesc') }}</div>
+          <div class="cap-actions">
+            <el-button link type="primary" @click="resetCapUrls">{{ $t('restoreDefault') }}</el-button>
+            <el-button type="primary" :loading="settingLoading" @click="saveCapSetting">{{ $t('save') }}</el-button>
+          </div>
         </form>
       </el-dialog>
       <el-dialog v-model="oauthSettingShow" :title="$t('oauthSetting') + ' - ' + oauthForm.label" width="360"
@@ -956,6 +1051,7 @@ import {cvtR2Url, toOssDomain} from "@/utils/convert.js";
 import {storeToRefs} from "pinia";
 import {debounce} from 'lodash-es'
 import {isDomain, isEmail, isIpUrl} from "@/utils/verify-utils.js";
+import {CAP_DEFAULTS} from "@/utils/cap-verify.js";
 import loading from "@/components/loading/index.vue";
 import {getTextWidth} from "@/utils/text.js";
 import {fileToBase64} from "@/utils/file-utils.js"
@@ -987,6 +1083,10 @@ const cleanupRules = [
 const cleanupRule = ref(cleanupRules[0])
 const aiCodeFilterShow = ref(false)
 const turnstileShow = ref(false)
+const capShow = ref(false)
+const DEFAULT_CAP_WIDGET_URL = CAP_DEFAULTS.widgetUrl
+const DEFAULT_CAP_WASM_URL = CAP_DEFAULTS.wasmUrl
+const DEFAULT_CAP_HASHWX_URL = CAP_DEFAULTS.hashwxUrl
 const tgSettingShow = ref(false)
 const noticePopupShow = ref(false)
 const thirdEmailShow = ref(false)
@@ -1025,6 +1125,14 @@ const turnstileForm = reactive({
   siteKey: '',
   secretKey: ''
 })
+const capForm = reactive({
+  endpoint: '',
+  secret: '',
+  widgetUrl: '',
+  wasmUrl: '',
+  hashwxUrl: ''
+})
+const capSecretPlaceholder = computed(() => setting.value.capSecret || 'sk-...')
 
 const oauthPlatforms = [
   { key: 'casdoor', label: '清羽通行证', icon: 'mdi:shield-account', iconType: 'iconify' },
@@ -1647,6 +1755,80 @@ function saveTurnstileKey() {
   editSetting(settingForm)
 }
 
+function isHttpUrl(value) {
+  try {
+    const url = new URL(value)
+    return url.protocol === 'http:' || url.protocol === 'https:'
+  } catch (error) {
+    return false
+  }
+}
+
+function openCapSetting() {
+  capForm.endpoint = setting.value.capEndpoint || ''
+  capForm.secret = ''
+  capForm.widgetUrl = setting.value.capWidgetUrl || ''
+  capForm.wasmUrl = setting.value.capWasmUrl || ''
+  capForm.hashwxUrl = setting.value.capHashwxUrl || ''
+  capShow.value = true
+}
+
+function resetCapForm() {
+  capForm.endpoint = ''
+  capForm.secret = ''
+  capForm.widgetUrl = ''
+  capForm.wasmUrl = ''
+  capForm.hashwxUrl = ''
+}
+
+function resetCapUrls() {
+  capForm.widgetUrl = ''
+  capForm.wasmUrl = ''
+  capForm.hashwxUrl = ''
+}
+
+function saveCapSetting() {
+  const endpoint = capForm.endpoint.trim()
+  let normalizedEndpoint = ''
+  if (endpoint) {
+    if (!/^https?:\/\//i.test(endpoint) && (/^[a-z][a-z0-9+.-]*:\/\//i.test(endpoint) || endpoint.startsWith('/'))) {
+      normalizedEndpoint = ''
+    } else {
+      normalizedEndpoint = /^https?:\/\//i.test(endpoint) ? endpoint : `https://${endpoint}`
+    }
+    if (!normalizedEndpoint || !isHttpUrl(normalizedEndpoint)) {
+      ElMessage({
+        message: t('capEndpointInvalid'),
+        type: 'error',
+        plain: true
+      })
+      return
+    }
+  }
+  const urls = {
+    capWidgetUrl: capForm.widgetUrl.trim(),
+    capWasmUrl: capForm.wasmUrl.trim(),
+    capHashwxUrl: capForm.hashwxUrl.trim()
+  }
+  for (const value of Object.values(urls)) {
+    if (value && !/^https?:\/\//i.test(value) && !/^\/(?!\/)/.test(value)) {
+      ElMessage({
+        message: t('capUrlInvalid'),
+        type: 'error',
+        plain: true
+      })
+      return
+    }
+  }
+  const settingForm = {
+    capEndpoint: normalizedEndpoint,
+    ...urls
+  }
+  const secret = capForm.secret.trim()
+  if (secret) settingForm.capSecret = secret
+  editSetting(settingForm)
+}
+
 async function saveBackground() {
 
   if (settingLoading.value) return
@@ -1744,6 +1926,7 @@ function change(e) {
   const settingForm = {...setting.value}
   delete settingForm.siteKey
   delete settingForm.secretKey
+  delete settingForm.capSecret
   delete settingForm.s3AccessKey
   delete settingForm.s3SecretKey
   delete settingForm.tgBotToken
@@ -1788,6 +1971,7 @@ function editSetting(settingForm, refreshStatus = true) {
     editTitleShow.value = false
     resendTokenFormShow.value = false
     turnstileShow.value = false
+    capShow.value = false
     tgSettingShow.value = false
     thirdEmailShow.value = false
     webhookShow.value = false
@@ -1893,6 +2077,53 @@ function editSetting(settingForm, refreshStatus = true) {
 
 .bot-verify-select {
   margin-left: 10px;
+}
+
+.cap-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+
+  .el-button {
+    width: fit-content;
+  }
+
+  .el-input {
+    margin-top: 6px;
+  }
+}
+
+.cap-field {
+  display: flex;
+  flex-direction: column;
+
+  label {
+    font-size: 13px;
+    font-weight: 500;
+  }
+}
+
+.cap-field-tip {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--secondary-text-color);
+}
+
+.cap-hint {
+  margin-bottom: 0;
+}
+
+.cap-optional {
+  font-size: 12px;
+  font-weight: normal;
+  color: var(--secondary-text-color);
+}
+
+.cap-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 4px;
 }
 
 .settings-card {

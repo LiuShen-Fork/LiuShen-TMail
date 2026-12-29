@@ -98,6 +98,7 @@ const settingService = {
 			.map(item => item.trim().toLowerCase().replace(/^@+/, ''))
 			.filter(Boolean);
 		setting.autoRefresh = Number(setting.autoRefresh) === 1 ? 1 : 2; // 1 关闭，2 开启
+		setting.botProvider = Number(setting.botProvider) === 1 ? 1 : 0; // 0 Turnstile，1 Cap
 
 		const envCasdoorSwitch = c.env.casdoor_switch;
 		let casdoorEnabled;
@@ -124,6 +125,7 @@ const settingService = {
 		]);
 
 		settingRow.secretKey = settingRow.secretKey ? `${settingRow.secretKey.slice(0, 6)}******` : null;
+		settingRow.capSecret = settingRow.capSecret ? `${settingRow.capSecret.slice(0, 6)}******` : null;
 
 		Object.keys(settingRow.resendTokens).forEach(key => {
 			settingRow.resendTokens[key] = `${settingRow.resendTokens[key].slice(0, 12)}******`;
@@ -203,6 +205,47 @@ const settingService = {
 		}
 		if (typeof params.casdoorClientSecret === 'string') {
 			params.casdoorClientSecret = params.casdoorClientSecret.trim();
+		}
+
+		if (params.botProvider !== undefined) {
+			params.botProvider = Number(params.botProvider) === 1 ? 1 : 0;
+		}
+		if (typeof params.capEndpoint === 'string') {
+			let endpoint = params.capEndpoint.trim();
+			if (endpoint) {
+				if (!/^https?:\/\//i.test(endpoint)) {
+					if (/^[a-z][a-z0-9+.-]*:\/\//i.test(endpoint) || endpoint.startsWith('/')) {
+						throw new BizError(t('capEndpointInvalid'));
+					}
+					endpoint = `https://${endpoint}`;
+				}
+				try {
+					const parsed = new URL(endpoint);
+					if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+						throw new Error('protocol');
+					}
+				} catch (error) {
+					throw new BizError(t('capEndpointInvalid'));
+				}
+				if (!endpoint.endsWith('/')) endpoint += '/';
+			}
+			params.capEndpoint = endpoint;
+		}
+		if (typeof params.capSecret === 'string') {
+			const capSecret = params.capSecret.trim();
+			if (!capSecret || capSecret.includes('******')) {
+				delete params.capSecret;
+			} else {
+				params.capSecret = capSecret;
+			}
+		}
+		for (const key of ['capWidgetUrl', 'capWasmUrl', 'capHashwxUrl']) {
+			if (typeof params[key] !== 'string') continue;
+			const value = params[key].trim();
+			if (value && !/^https?:\/\//i.test(value) && !/^\/(?!\/)/.test(value)) {
+				throw new BizError(t('capUrlInvalid'));
+			}
+			params[key] = value;
 		}
 
 		if (params.webhookUrl !== undefined) {
@@ -294,6 +337,11 @@ const settingService = {
 			send: settingRow.send,
 			r2Domain: settingRow.r2Domain,
 			siteKey: settingRow.siteKey,
+			botProvider: settingRow.botProvider,
+			capEndpoint: settingRow.capEndpoint,
+			capWidgetUrl: settingRow.capWidgetUrl,
+			capWasmUrl: settingRow.capWasmUrl,
+			capHashwxUrl: settingRow.capHashwxUrl,
 			background: settingRow.background,
 			loginOpacity: settingRow.loginOpacity,
 			domainList: settingRow.loginDomain === 1 && !token ? [] : settingRow.domainList,

@@ -19,6 +19,26 @@ const dbInit = {
 		await this.v3_6DB(c);
 		await this.v3_7DB(c);
 		await this.v3_8DB(c);
+		await this.v3_9DB(c);
+	},
+
+	// 3.9 人机验证支持自建 Cap（capd / cap.js），资源地址留空时前端回退到 jsDelivr 默认值。
+	async v3_9DB(c) {
+		const columns = [
+			`ALTER TABLE setting ADD COLUMN bot_provider INTEGER NOT NULL DEFAULT 0`,
+			`ALTER TABLE setting ADD COLUMN cap_endpoint TEXT NOT NULL DEFAULT ''`,
+			`ALTER TABLE setting ADD COLUMN cap_secret TEXT NOT NULL DEFAULT ''`,
+			`ALTER TABLE setting ADD COLUMN cap_widget_url TEXT NOT NULL DEFAULT ''`,
+			`ALTER TABLE setting ADD COLUMN cap_wasm_url TEXT NOT NULL DEFAULT ''`,
+			`ALTER TABLE setting ADD COLUMN cap_hashwx_url TEXT NOT NULL DEFAULT ''`
+		];
+		for (const sql of columns) {
+			try {
+				await c.env.db.prepare(sql).run();
+			} catch (error) {
+				this.handleMigrationError(error);
+			}
+		}
 	},
 
 	// 3.8 管理员保留前缀与清羽通行证（Casdoor）OAuth 配置。
